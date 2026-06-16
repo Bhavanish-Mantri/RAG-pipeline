@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom RAG Pipeline Console</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons (via CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-primary: #0b0f19;
+            --bg-secondary: #131b2e;
+            --bg-tertiary: #1e293b;
+            --accent-primary: #6366f1; /* Indigo */
+            --accent-secondary: #a855f7; /* Purple */
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(99, 102, 241, 0.15);
+            --border-hover: rgba(168, 85, 247, 0.4);
+            --glass-bg: rgba(19, 27, 46, 0.7);
+            --glass-blur: blur(12px);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.15) 0px, transparent 50%);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: rgba(11, 15, 25, 0.8);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .logo-text h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            background: linear-gradient(to right, #ffffff, #a855f7);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-text p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .status-container {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border-color);
+            border-radius: 99px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-emerald);
+            box-shadow: 0 0 10px var(--accent-emerald);
+        }
+
+        .status-dot.loading {
+            background-color: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            flex-grow: 1;
+            height: calc(100vh - 80px);
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .section-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card {
+            background: rgba(30, 41, 59, 0.4);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.25rem;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--border-hover);
+            box-shadow: 0 4px 20px rgba(168, 85, 247, 0.05);
+        }
+
+        /* File Upload styling */
+        .upload-zone {
+            border: 2px dashed rgba(99, 102, 241, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(11, 15, 25, 0.3);
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent-secondary);
+            background: rgba(168, 85, 247, 0.05);
+        }
+
+        .upload-zone.dragover {
+            border-color: var(--accent-secondary);
+            background: rgba(168, 85, 247, 0.15);
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.2);
+        }
+
+        .upload-zone i {
+            color: var(--accent-primary);
+            margin-bottom: 0.75rem;
+        }
+
+        .upload-zone p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .upload-zone span {
+            color: var(--text-main);
+            font-weight: 500;
+            display: block;
+            margin-top: 0.25rem;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.95;
+            box-shadow: 0 4px 20px rgba(168, 85, 247, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(30, 41, 59, 0.9);
+            border-color: var(--border-hover);
+        }
+
+        .file-list {
+            margin-top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(11, 15, 25, 0.4);
+            padding: 0.6rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .file-name {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-name i {
+            color: var(--accent-secondary);
+            flex-shrink: 0;
+        }
+
+        /* Parameters Controls */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .control-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .control-label span:last-child {
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
+
+        input[type="range"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: var(--bg-tertiary);
+            border-radius: 99px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-secondary);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--accent-secondary);
+        }
+
+        /* Workspace Content Panel */
+        .content-area {
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+            overflow-y: auto;
+            gap: 1.5rem;
+        }
+
+        /* Chat Console */
+        .query-box-container {
+            display: flex;
+            gap: 0.75rem;
+            background: var(--bg-secondary);
+            padding: 0.75rem 1rem;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            align-items: center;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .query-box-container:focus-within {
+            border-color: var(--accent-secondary);
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.15);
+        }
+
+        #query-input {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-size: 1rem;
+            outline: none;
+            font-family: inherit;
+        }
+
+        #query-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-btn {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .search-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4);
+        }
+
+        /* Response Panels */
+        .response-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 1.5rem;
+            flex-grow: 1;
+            min-height: 0; /* allows grid items to shrink */
+        }
+
+        .answer-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .answer-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.3), rgba(19, 27, 46, 0.5));
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 1.75rem;
+            flex-grow: 1;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: inset 0 0 30px rgba(99, 102, 241, 0.02);
+            min-height: 300px;
+        }
+
+        .answer-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(to right, var(--accent-primary), var(--accent-secondary));
+            border-radius: 20px 20px 0 0;
+        }
+
+        .panel-label {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .answer-content {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: #e2e8f0;
+            white-space: pre-wrap;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            height: 100%;
+            text-align: center;
+            gap: 1rem;
+            padding: 3rem 0;
+        }
+
+        .empty-state i {
+            color: rgba(99, 102, 241, 0.2);
+        }
+
+        .sources-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 100%;
+            overflow-y: auto;
+        }
+
+        .sources-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            overflow-y: auto;
+            max-height: calc(100vh - 280px);
+            padding-right: 0.25rem;
+        }
+
+        .source-card {
+            background: rgba(30, 41, 59, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .source-card:hover {
+            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(30, 41, 59, 0.5);
+        }
+
+        .source-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .source-tag {
+            color: var(--accent-secondary);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .score-tag {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--accent-emerald);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .source-text {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            background: rgba(11, 15, 25, 0.3);
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        /* Notifications styling */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--accent-primary);
+            border-left: 4px solid var(--accent-primary);
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+
+        .toast-success {
+            border-color: var(--accent-emerald);
+            border-left-color: var(--accent-emerald);
+        }
+
+        /* Scrollbars customization */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.2);
+            border-radius: 99px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(168, 85, 247, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">
+                <i data-lucide="cpu" style="color: white; width: 22px; height: 22px;"></i>
+            </div>
+            <div class="logo-text">
+                <h1>AetherRAG</h1>
+                <p>FastEmbed &bull; Qdrant &bull; Gemini</p>
+            </div>
+        </div>
+
+        <div class="status-container">
+            <div class="status-badge">
+                <div class="status-dot" id="api-status-dot"></div>
+                <span id="api-status-text">Backend Online</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Sidebar Controls & File Upload -->
+        <div class="sidebar">
+            <!-- Document Ingestion Card -->
+            <div class="card">
+                <div class="section-title">
+                    <i data-lucide="file-up" style="width: 18px; color: var(--accent-primary);"></i>
+                    Document Ingestion
+                </div>
+                
+                <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+                    <i data-lucide="cloud-upload" style="width: 36px; height: 36px;"></i>
+                    <p>Drag & drop or <span>Browse files</span></p>
+                    <p style="font-size: 0.7rem; margin-top: 0.25rem;">PDF, TXT, or MD supported</p>
+                    <input type="file" id="file-input" multiple onchange="handleFileSelect(event)">
+                </div>
+
+                <div id="selected-files-summary" style="display: none; margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-muted);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                        <span id="selected-count">0 files selected</span>
+                        <span style="color: var(--accent-secondary); cursor: pointer;" onclick="clearSelectedFiles()">Clear</span>
+                    </div>
+                    <button class="btn btn-primary" id="upload-btn" onclick="uploadSelectedFiles()">
+                        <i data-lucide="upload" style="width: 16px;"></i> Upload Files
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ingestion Manager -->
+            <div class="card" style="flex-grow: 1; display: flex; flex-direction: column; min-height: 200px;">
+                <div class="section-title" style="margin-bottom: 0.5rem;">
+                    <i data-lucide="database" style="width: 18px; color: var(--accent-secondary);"></i>
+                    Knowledge Base
+                </div>
+                
+                <button class="btn btn-secondary" onclick="runIngestionPipeline()" style="margin-bottom: 1rem;">
+                    <i data-lucide="refresh-cw" id="ingest-icon" style="width: 16px;"></i> Ingest / Index DB
+                </button>
+
+                <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 700;">
+                    Indexed Documents
+                </div>
+                <div class="file-list" id="indexed-files-list">
+                    <!-- Loaded dynamically -->
+                    <div class="empty-state" style="padding: 1rem 0;">
+                        <p style="font-size: 0.8rem;">No files uploaded yet.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Parameters Card -->
+            <div class="card">
+                <div class="section-title">
+                    <i data-lucide="sliders" style="width: 18px; color: var(--accent-emerald);"></i>
+                    RAG Settings
+                </div>
+
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Similarity Threshold</span>
+                        <span id="threshold-val">0.70</span>
+                    </div>
+                    <input type="range" id="threshold-range" min="0.30" max="0.95" step="0.05" value="0.70" oninput="updateVal('threshold-range', 'threshold-val')">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Top K Contexts</span>
+                        <span id="topk-val">5</span>
+                    </div>
+                    <input type="range" id="topk-range" min="1" max="10" step="1" value="5" oninput="updateVal('topk-range', 'topk-val')">
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace Area -->
+        <div class="content-area">
+            <!-- Search Query Box -->
+            <div class="query-box-container">
+                <i data-lucide="search" style="color: var(--text-muted); margin-left: 0.25rem;"></i>
+                <input type="text" id="query-input" placeholder="Ask questions about your documents (e.g. 'What is the attendance policy?')" onkeydown="if(event.key === 'Enter') submitQuery()">
+                <button class="search-btn" id="query-submit-btn" onclick="submitQuery()">
+                    <i data-lucide="arrow-right" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+
+            <!-- Query Outputs -->
+            <div class="response-grid">
+                <!-- Answer Card -->
+                <div class="answer-panel">
+                    <div class="panel-label">
+                        <i data-lucide="sparkles" style="width: 16px; color: var(--accent-secondary);"></i>
+                        Generated Answer
+                    </div>
+                    <div class="answer-card" id="answer-container">
+                        <div class="empty-state" id="answer-empty">
+                            <i data-lucide="message-square-dashed" style="width: 48px; height: 48px;"></i>
+                            <p>Enter a query above to retrieve grounded knowledge answers.</p>
+                        </div>
+                        <div class="answer-content" id="answer-text" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <!-- Sources Card -->
+                <div class="sources-panel">
+                    <div class="panel-label">
+                        <i data-lucide="bookmark" style="width: 16px; color: var(--accent-emerald);"></i>
+                        Retrieved Contexts
+                    </div>
+                    <div class="sources-container" id="sources-container">
+                        <div class="empty-state" id="sources-empty">
+                            <p style="font-size: 0.85rem;">No context retrieved yet.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Toast notifications -->
+    <div class="toast" id="toast-notification">
+        <i data-lucide="check-circle" id="toast-icon" style="color: var(--accent-primary);"></i>
+        <span id="toast-message">Notification message</span>
+    </div>
+
+    <!-- Scripting -->
+    <script>
+        const API_URL = window.location.origin; // Same origin
+        let selectedFiles = [];
+
+        // Initialize icons
+        lucide.createIcons();
+
+        // Setup drag and drop for upload zone
+        const uploadZone = document.querySelector('.upload-zone');
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadZone.classList.remove('dragover');
+            }, false);
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                selectedFiles = Array.from(files);
+                const summaryDiv = document.getElementById('selected-files-summary');
+                const countSpan = document.getElementById('selected-count');
+                countSpan.textContent = `${selectedFiles.length} file(s) selected`;
+                summaryDiv.style.display = 'block';
+            }
+        }, false);
+
+        function updateVal(rangeId, labelId) {
+            const range = document.getElementById(rangeId);
+            const label = document.getElementById(labelId);
+            label.textContent = range.value;
+        }
+
+        // Show Toast Notification
+        function showNotification(message, type = 'info') {
+            const toast = document.getElementById('toast-notification');
+            const toastMessage = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMessage.textContent = message;
+            
+            // Set styles based on notification type
+            if (type === 'success') {
+                toast.className = 'toast show toast-success';
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+                toastIcon.style.color = 'var(--accent-emerald)';
+            } else if (type === 'error') {
+                toast.className = 'toast show';
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toastIcon.style.color = '#ef4444';
+                toast.style.borderColor = '#ef4444';
+                toast.style.borderLeftColor = '#ef4444';
+            } else {
+                toast.className = 'toast show';
+                toastIcon.setAttribute('data-lucide', 'info');
+                toastIcon.style.color = 'var(--accent-primary)';
+                toast.style.borderColor = 'var(--accent-primary)';
+                toast.style.borderLeftColor = 'var(--accent-primary)';
+            }
+            
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 4000);
+        }
+
+        // Fetch files list from backend
+        async function fetchUploadedFiles() {
+            try {
+                const res = await fetch(`${API_URL}/files`);
+                if (!res.ok) throw new Error("Failed to load files");
+                const data = await res.json();
+                
+                const listContainer = document.getElementById('indexed-files-list');
+                
+                if (!data.files || data.files.length === 0) {
+                    listContainer.innerHTML = `
+                        <div class="empty-state" style="padding: 1rem 0;">
+                            <p style="font-size: 0.8rem;">No files uploaded yet.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                listContainer.innerHTML = data.files.map(file => `
+                    <div class="file-item">
+                        <span class="file-name" title="${file}">
+                            <i data-lucide="file-text" style="width: 14px; height: 14px;"></i>
+                            ${file}
+                        </span>
+                        <i data-lucide="check" style="width: 14px; height: 14px; color: var(--accent-emerald);"></i>
+                    </div>
+                `).join('');
+                
+                lucide.createIcons();
+            } catch (err) {
+                console.error("Error loading files:", err);
+            }
+        }
+
+        // Check backend server status
+        async function checkServerStatus() {
+            const dot = document.getElementById('api-status-dot');
+            const text = document.getElementById('api-status-text');
+            try {
+                const res = await fetch(`${API_URL}/`);
+                if (res.ok) {
+                    dot.className = 'status-dot';
+                    text.textContent = 'Backend Online';
+                } else {
+                    dot.className = 'status-dot loading';
+                    text.textContent = 'Degraded';
+                }
+            } catch (err) {
+                dot.className = 'status-dot loading';
+                dot.style.backgroundColor = '#ef4444';
+                dot.style.boxShadow = '0 0 10px #ef4444';
+                text.textContent = 'Backend Offline';
+            }
+        }
+
+        // Handle file selection
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            if (files.length === 0) return;
+            
+            selectedFiles = Array.from(files);
+            
+            const summaryDiv = document.getElementById('selected-files-summary');
+            const countSpan = document.getElementById('selected-count');
+            
+            countSpan.textContent = `${selectedFiles.length} file(s) selected`;
+            summaryDiv.style.display = 'block';
+        }
+
+        function clearSelectedFiles() {
+            selectedFiles = [];
+            document.getElementById('file-input').value = '';
+            document.getElementById('selected-files-summary').style.display = 'none';
+        }
+
+        // Upload files to API
+        async function uploadSelectedFiles() {
+            const uploadBtn = document.getElementById('upload-btn');
+            const originalHTML = uploadBtn.innerHTML;
+            
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = `<i data-lucide="loader" class="loading" style="width:16px; animation: spin 1s linear infinite;"></i> Uploading...`;
+            lucide.createIcons();
+            
+            let uploadedCount = 0;
+            
+            for (const file of selectedFiles) {
+                const formData = new FormData();
+                formData.append("file", file);
+                
+                try {
+                    const res = await fetch(`${API_URL}/upload`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    if (res.ok) {
+                        uploadedCount++;
+                    } else {
+                        const errData = await res.json();
+                        showNotification(`Failed to upload ${file.name}: ${errData.detail || "Server error"}`, 'error');
+                    }
+                } catch (err) {
+                    showNotification(`Error network uploading ${file.name}`, 'error');
+                }
+            }
+            
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = originalHTML;
+            lucide.createIcons();
+            
+            if (uploadedCount > 0) {
+                showNotification(`Successfully uploaded ${uploadedCount} file(s).`, 'success');
+                clearSelectedFiles();
+                fetchUploadedFiles();
+            }
+        }
+
+        // Run ingestion pipeline
+        async function runIngestionPipeline() {
+            const button = document.querySelector('[onclick="runIngestionPipeline()"]');
+            const icon = document.getElementById('ingest-icon');
+            
+            button.disabled = true;
+            icon.style.animation = 'spin 1.5s linear infinite';
+            
+            try {
+                const res = await fetch(`${API_URL}/ingest?force_recreate=true`, {
+                    method: 'POST'
+                });
+                
+                if (res.ok) {
+                    showNotification("Ingestion pipeline started in backend. Reindexing collections...", "info");
+                    // Wait a bit to let it work, then refresh list
+                    setTimeout(async () => {
+                        await fetchUploadedFiles();
+                        button.disabled = false;
+                        icon.style.animation = '';
+                        showNotification("Ingestion indexing complete!", "success");
+                    }, 5000);
+                } else {
+                    const errData = await res.json();
+                    showNotification(`Pipeline failed: ${errData.detail}`, "error");
+                    button.disabled = false;
+                    icon.style.animation = '';
+                }
+            } catch (err) {
+                showNotification("Network error executing ingestion", "error");
+                button.disabled = false;
+                icon.style.animation = '';
+            }
+        }
+
+        // Query Search
+        async function submitQuery() {
+            const queryInput = document.getElementById('query-input');
+            const submitBtn = document.getElementById('query-submit-btn');
+            const query = queryInput.value.trim();
+            
+            if (!query) return;
+            
+            // UI Loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i data-lucide="loader" class="loading" style="width: 18px; height: 18px; animation: spin 1s linear infinite;"></i>`;
+            lucide.createIcons();
+            
+            const emptyAnswer = document.getElementById('answer-empty');
+            const answerText = document.getElementById('answer-text');
+            const emptySources = document.getElementById('sources-empty');
+            const sourcesContainer = document.getElementById('sources-container');
+            
+            emptyAnswer.style.display = 'none';
+            answerText.style.display = 'block';
+            answerText.innerHTML = `<p style="color:var(--text-muted);">Retrieving knowledge and generating answer...</p>`;
+            
+            emptySources.style.display = 'none';
+            sourcesContainer.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted); text-align:center; padding:1.5rem 0;">Searching vector database...</p>`;
+            
+            const limit = parseInt(document.getElementById('topk-range').value);
+            const threshold = parseFloat(document.getElementById('threshold-range').value);
+            
+            try {
+                const res = await fetch(`${API_URL}/ask`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        question: query,
+                        limit: limit,
+                        threshold: threshold
+                    })
+                });
+                
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.detail || "Server error occurred");
+                }
+                
+                const data = await res.json();
+                
+                // Show Answer
+                answerText.innerHTML = data.answer;
+                
+                // Show Sources
+                if (!data.sources || data.sources.length === 0) {
+                    sourcesContainer.innerHTML = `
+                        <div class="empty-state" id="sources-empty">
+                            <p style="font-size: 0.85rem;">No context matching the similarity threshold (${threshold}) was found.</p>
+                        </div>
+                    `;
+                } else {
+                    sourcesContainer.innerHTML = data.sources.map(source => `
+                        <div class="source-card">
+                            <div class="source-meta">
+                                <span class="source-tag">
+                                    <i data-lucide="file-text" style="width:12px; height:12px;"></i>
+                                    ${source.source} [Chunk ${source.chunk_index}]
+                                </span>
+                                <span class="score-tag">Match: ${(source.score * 100).toFixed(1)}%</span>
+                            </div>
+                            <div class="source-text">${source.text}</div>
+                        </div>
+                    `).join('');
+                }
+                lucide.createIcons();
+                
+            } catch (err) {
+                showNotification(err.message, 'error');
+                answerText.innerHTML = `<p style="color:#ef4444;">Error: ${err.message}</p>`;
+                sourcesContainer.innerHTML = '';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="arrow-right" style="width: 20px; height: 20px;"></i>`;
+                lucide.createIcons();
+            }
+        }
+
+        // Add support for spin animation
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+            @keyframes spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+        `;
+        document.head.appendChild(styleSheet);
+
+        // Initial setup
+        checkServerStatus();
+        fetchUploadedFiles();
+        setInterval(checkServerStatus, 15000);
+    </script>
+</body>
+</html>
